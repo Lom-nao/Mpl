@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Lomnao Shop</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: sans-serif;
+      background: url('https://cdn.phototourl.com/uploads/2026-01-22-63a4272b-bc3b-45de-9a0d-c354c66a9dc7.jpg') no-repeat center center fixed;
+      background-size: cover;
+      color: white;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+    .box {
+      background: rgba(0,0,0,0.65);
+      padding: 20px;
+      border-radius: 15px;
+      max-width: 650px;
+      margin: auto;
+      margin-bottom: 20px;
+    }
+    .logo {
+      width: 140px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+    }
+    input, textarea, select, button {
+      width: 90%;
+      padding: 10px;
+      margin: 6px 0;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+    }
+    button {
+      background: #ffcc00;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #ffdd33; }
+    .product {
+      background: rgba(255,255,255,0.15);
+      padding: 12px;
+      border-radius: 12px;
+      margin: 10px 0;
+      text-align: left;
+    }
+    img.product-img {
+      max-width: 100%;
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+    .admin {
+      border: 2px dashed #ffcc00;
+      padding: 15px;
+      margin-top: 15px;
+      border-radius: 12px;
+    }
+    .delete-btn { background: red; color: white; }
+    .edit-btn { background: #00ccff; color: black; }
+    .credit { margin-top: 20px; font-size: 14px; color: #ddd; }
+  </style>
+</head>
+<body>
+
+<!-- หน้าแสดงร้าน -->
+<div class="box" id="shopPage">
+  <img src="https://cdn.phototourl.com/uploads/2026-01-22-c393b84a-9254-4f55-92a8-6f9e950af054.jpg" class="logo" alt="Lomnao Logo">
+  <h2>🛒 ร้าน Lomnao</h2>
+
+  <select id="categoryFilter" onchange="renderProducts()">
+    <option value="all">📦 ทุกหมวดหมู่</option>
+  </select>
+
+  <div id="productList"></div>
+
+  <button onclick="showAdmin()">🛠 เข้าหลังบ้าน</button>
+</div>
+
+<!-- หลังบ้าน -->
+<div class="box" id="adminPage" style="display:none;">
+  <img src="https://cdn.phototourl.com/uploads/2026-01-22-c393b84a-9254-4f55-92a8-6f9e950af054.jpg" class="logo" alt="Lomnao Logo">
+  <h2>🛠 หลังบ้าน Lomnao</h2>
+
+  <div id="adminLoginBox">
+    <input type="password" id="adminPass" placeholder="รหัสผ่านแอดมิน">
+    <button onclick="adminLogin()">เข้าสู่หลังบ้าน</button>
+    <button onclick="backToShop()">กลับหน้าร้าน</button>
+  </div>
+
+  <div id="adminPanel" style="display:none;">
+    <input type="hidden" id="editIndex">
+    <input type="text" id="adminName" placeholder="ชื่อสินค้า">
+    <input type="text" id="adminPrice" placeholder="ราคา">
+    <input type="text" id="adminCategory" placeholder="หมวดหมู่">
+    <textarea id="adminDesc" placeholder="รายละเอียดสินค้า"></textarea>
+    <input type="text" id="adminImage" placeholder="ลิงก์รูปสินค้า">
+    <button onclick="saveProduct()">💾 บันทึกสินค้า</button>
+    <button onclick="clearForm()">🧹 ล้างฟอร์ม</button>
+
+    <hr>
+    <h3>📦 รายการสินค้า</h3>
+    <div id="adminProductList"></div>
+
+    <button onclick="logoutAdmin()">ออกจากหลังบ้าน</button>
+  </div>
+</div>
+
+<p class="credit">เครดิตเว็บไซต์: Lomnao</p>
+
+<script>
+const ADMIN_PASSWORD = "earneiei";
+
+// โหลดข้อมูลจาก localStorage
+let products = JSON.parse(localStorage.getItem("products")) || [];
+
+// เริ่มต้น
+renderCategoryFilter();
+renderProducts();
+
+function showAdmin() {
+  document.getElementById("shopPage").style.display = "none";
+  document.getElementById("adminPage").style.display = "block";
+}
+
+function backToShop() {
+  document.getElementById("adminPage").style.display = "none";
+  document.getElementById("shopPage").style.display = "block";
+}
+
+function adminLogin() {
+  const pass = document.getElementById("adminPass").value;
+  if (pass === ADMIN_PASSWORD) {
+    document.getElementById("adminLoginBox").style.display = "none";
+    document.getElementById("adminPanel").style.display = "block";
+    renderAdminProducts();
+  } else {
+    alert("รหัสผ่านแอดมินไม่ถูกต้อง");
+  }
+}
+
+function logoutAdmin() {
+  document.getElementById("adminLoginBox").style.display = "block";
+  document.getElementById("adminPanel").style.display = "none";
+  document.getElementById("adminPass").value = "";
+  backToShop();
+}
+
+function renderCategoryFilter() {
+  const select = document.getElementById("categoryFilter");
+  const categories = [...new Set(products.map(p => p.category))];
+  select.innerHTML = `<option value="all">📦 ทุกหมวดหมู่</option>`;
+  categories.forEach(cat => {
+    const opt = document.createElement("option");
+    opt.value = cat;
+    opt.textContent = cat;
+    select.appendChild(opt);
+  });
+}
+
+function renderProducts() {
+  const filter = document.getElementById("categoryFilter").value;
+  const list = document.getElementById("productList");
+  list.innerHTML = "";
+  products.forEach((p, index) => {
+    if (filter !== "all" && p.category !== filter) return;
+    const div = document.createElement("div");
+    div.className = "product";
+    div.innerHTML = `
+      <h3>${p.name}</h3>
+      <img src="${p.image}" class="product-img">
+      <p>${p.desc}</p>
+      <p>💰 ราคา: ${p.price}</p>
+      <p>🏷 หมวดหมู่: ${p.category}</p>
+      <button onclick="contactPage(${index})">📩 ติดต่อซื้อ</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function saveProduct() {
+  const name = adminName.value.trim();
+  const price = adminPrice.value.trim();
+  const category = adminCategory.value.trim();
+  const desc = adminDesc.value.trim();
+  const image = adminImage.value.trim();
+  const editIndex = document.getElementById("editIndex").value;
+
+  if (!name || !price || !category || !desc || !image) {
+    alert("กรุณากรอกข้อมูลให้ครบ");
+    return;
+  }
+
+  if (editIndex === "") {
+    products.push({ name, price, category, desc, image });
+    alert("เพิ่มสินค้าเรียบร้อย!");
+  } else {
+    products[editIndex] = { name, price, category, desc, image };
+    alert("แก้ไขสินค้าเรียบร้อย!");
+  }
+
+  localStorage.setItem("products", JSON.stringify(products));
+  clearForm();
+  renderCategoryFilter();
+  renderProducts();
+  renderAdminProducts();
+}
+
+function editProduct(index) {
+  const p = products[index];
+  adminName.value = p.name;
+  adminPrice.value = p.price;
+  adminCategory.value = p.category;
+  adminDesc.value = p.desc;
+  adminImage.value = p.image;
+  document.getElementById("editIndex").value = index;
+}
+
+function deleteProduct(index) {
+  if (!confirm("คุณแน่ใจหรือไม่ว่าต้องการลบสินค้านี้?")) return;
+  products.splice(index, 1);
+  localStorage.setItem("products", JSON.stringify(products));
+  renderCategoryFilter();
+  renderProducts();
+  renderAdminProducts();
+}
+
+function clearForm() {
+  adminName.value = "";
+  adminPrice.value = "";
+  adminCategory.value = "";
+  adminDesc.value = "";
+  adminImage.value = "";
+  document.getElementById("editIndex").value = "";
+}
+
+function renderAdminProducts() {
+  const list = document.getElementById("adminProductList");
+  list.innerHTML = "";
+  products.forEach((p, index) => {
+    const div = document.createElement("div");
+    div.className = "product";
+    div.innerHTML = `
+      <b>${p.name}</b> — ${p.price} บาท<br>
+      <button class="edit-btn" onclick="editProduct(${index})">✏️ แก้ไข</button>
+      <button class="delete-btn" onclick="deleteProduct(${index})">🗑️ ลบ</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function contactPage(index) {
+  const product = products[index];
+  const message = encodeURIComponent(
+    `สนใจสินค้า: ${product.name}\nราคา: ${product.price}\nหมวดหมู่: ${product.category}`
+  );
+  window.open(`https://www.facebook.com/share/17jUygoV1f/?text=${message}`, "_blank");
+}
+</script>
+
+</body>
+</html>
